@@ -5,14 +5,12 @@ spring:
   application:
     name: board-api
 
-  # ===== H2 인메모리 DB 설정 (초보자용) =====
-  # MySQL로 전환하려면 아래 4줄을 MySQL 설정으로 교체하고
-  # build.gradle 의 h2 의존성을 mysql-connector-j 로 변경하세요.
+  # ===== postgresql =====
   datasource:
-    url: jdbc:h2:file:~/testdb;DB_CLOSE_DELAY=-1
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
+    url: jdbc:postgresql://localhost:5432/practice_db
+    driver-class-name: org.postgresql.Driver
+    username: test
+    password: 1234
 
   h2:
     console:
@@ -34,3 +32,10 @@ mybatis:
 logging:
   level:
     com.example.board.mapper: trace
+
+# ===== JWT 설정 =====
+jwt:
+  # 반드시 32바이트(256bit) 이상의 무작위 문자열이어야 함 (HS256 알고리즘 요구사항)
+  # 운영 환경에서는 코드에 직접 넣지 말고 환경변수(JWT_SECRET)로 주입할 것
+  secret: ${JWT_SECRET:this-is-a-very-long-development-only-secret-key-please-change-in-production-1234567890}
+  expiration: 3600000        # Access Token 만료시간 (ms) - 1시간

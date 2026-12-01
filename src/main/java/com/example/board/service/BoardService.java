@@ -21,9 +21,10 @@ public class BoardService {
 
     /**
      * 목록 조회 (검색 + 페이징)
+     *
      * @param keyword 검색어 (null이면 전체 조회)
-     * @param page 1부터 시작하는 페이지 번호
-     * @param size 페이지당 개수
+     * @param page    1부터 시작하는 페이지 번호
+     * @param size    페이지당 개수
      */
 
     public PageResponse<BoardResponse> getBoards(String keyword, int page, int size) {
@@ -33,7 +34,7 @@ public class BoardService {
         long totalElements = boardMapper.countAll(keyword);
         //보드 리스트를 => 보드리스펀스 리스트로 변환
         List<BoardResponse> content = boards.stream()//스트림으로 변경
-                .map(b->BoardResponse.from(b))//board => boadResponse 객체로 변경
+                .map(b -> BoardResponse.from(b))//board => boadResponse 객체로 변경
                 .toList();// 리스트로 변경
         // 최종적으로 검색과 페이지, 게시글이 포함된 객체로 반환
         return PageResponse.of(content, page, size, totalElements);
@@ -53,14 +54,18 @@ public class BoardService {
 
     // 새 게시글 작성
     @Transactional
-    public BoardResponse createBoard(BoardCreateRequest request) {
+    public BoardResponse createBoard(BoardCreateRequest request, String writer) {
         Board board = Board.builder()
                 .title(request.getTitle())
                 .content(request.getContent())
-                .writer(request.getWriter())
+                .writer(writer)
                 .build();
+        for (int i = 0; i < 50; i++) {
 
-        boardMapper.insert(board); // insert 후 board.getId()에 PK가 채워짐 (useGeneratedKeys)
+            boardMapper.insert(board); // insert 후 board.getId()에 PK가 채워짐 (useGeneratedKeys)
+        }
+
+
         return BoardResponse.from(board); // 입력된 데이터를 리턴
     }
 
