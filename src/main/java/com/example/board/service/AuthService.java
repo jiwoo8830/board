@@ -44,7 +44,6 @@ public class AuthService {
     }
 
     // 로그인 (성공 시 JWT 토큰 문자열 리턴)
-    // 로그인 (성공 시 JWT 토큰 문자열 리턴)
     @Transactional
     public TokenResponse login(LoginRequest request) {
         try {
@@ -78,13 +77,13 @@ public class AuthService {
     @Transactional
     public TokenResponse refreshToken(String refreshToken) {
         // 1. Refresh Token 자체 유효성 검증
-        if (refreshToken == null || !jwtTokenProvider.validateToken(refreshToken)) {
+        if (refreshToken == null || !jwtTokenProvider.validateRefreshToken(refreshToken)) {
             throw new BadCredentialsException("유효하지 않거나 만료된 Refresh Token입니다.");
         }
 
         // 2. DB에서 해당 Refresh Token을 가진 사용자 조회
         User user = userMapper.findByRefreshToken(refreshToken);
-        if (user == null) {
+        if (user == null || !user.getUsername().equals(jwtTokenProvider.getUsername(refreshToken))) {
             throw new BadCredentialsException("유효하지 않거나 만료된 Refresh Token입니다.");
         }
 
@@ -93,7 +92,10 @@ public class AuthService {
         String newRefreshToken = jwtTokenProvider.generateRefreshToken(user.getUsername());
 
         // 4. DB의 Refresh Token 갱신
-        userMapper.updateRefreshToken(user.getUsername(), newRefreshToken);
+        int updated = userMapper.rotateRefreshToken(user.getUsername(), refreshToken, newRefreshToken);
+        if (updated != 1) {
+            throw new BadCredentialsException("이미 사용되었거나 만료된 Refresh Token입니다.");
+        }
 
         return TokenResponse.of(
                 newAccessToken,

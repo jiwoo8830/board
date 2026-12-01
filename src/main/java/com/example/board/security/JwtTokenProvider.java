@@ -1,18 +1,18 @@
 package com.example.board.security;
 
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.MalformedJwtException;
 import io.jsonwebtoken.security.Keys;
-import io.jsonwebtoken.security.SignatureException;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.UUID;
 
 /**
  * JWT 발급과 검증을 전담하는 클래스.
@@ -40,7 +40,7 @@ public class JwtTokenProvider {
     @PostConstruct
     protected void init() {
         // application.yml의 jwt.secret 문자열을 HS256용 키로 변환
-        this.key = Keys.hmacShaKeyFor(secretKey.getBytes());
+        this.key = Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
     }
 
     //로그인 하면 토큰발행
@@ -51,6 +51,7 @@ public class JwtTokenProvider {
         return Jwts.builder()
                 .subject(username)
                 .claim("role", role)
+                .claim("type", "access")
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(key)
@@ -63,6 +64,8 @@ public class JwtTokenProvider {
 
         return Jwts.builder()
                 .subject(username)
+                .claim("type", "refresh")
+                .id(UUID.randomUUID().toString())
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(key)
@@ -92,20 +95,25 @@ public class JwtTokenProvider {
     /**
      * 토큰이 유효한지 검사한다. (서명 위조, 만료, 형식 오류 등을 모두 걸러냄)
      */
-    public boolean validateToken(String token) {
+    public boolean validateAccessToken(String token) {
+        return validateTokenType(token, "access");
+    }
+
+    public boolean validateRefreshToken(String token) {
+        return validateTokenType(token, "refresh");
+    }
+
+    private boolean validateTokenType(String token, String expectedType) {
         try {
-            parseClaims(token);
-            return true;//문제가 없을떄
-        } catch (ExpiredJwtException e) {
-            log.info("만료된 JWT 토큰입니다.");
-        } catch (MalformedJwtException e) {
-            log.info("형식이 올바르지 않은 JWT 토큰입니다.");
-        } catch (SignatureException e) {
-            log.info("JWT 서명이 유효하지 않습니다.");
-        } catch (IllegalArgumentException e) {
-            log.info("JWT 토큰이 비어있습니다.");
+            Claims claims = parseClaims(token);
+            return expectedType.equals(claims.get("type", String.class))
+                    && claims.getSubject() != null
+                    && !claims.getSubject().isBlank()
+                    && claims.getExpiration() != null;
+        } catch (JwtException | IllegalArgumentException e) {
+            log.debug("유효하지 않은 JWT 토큰입니다.");
+            return false;
         }
-        return false;//문제가 있을때
     }
     // 토큰을 검사하는 메소드
     private Claims parseClaims(String token) {

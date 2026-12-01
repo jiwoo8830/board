@@ -28,8 +28,16 @@
     </insert>
 
     <update id="updateRefreshToken">
-            UPDATE users
-            SET refreshToken = #{refreshToken}
-            WHERE username = #{username}
+        UPDATE users
+        SET refresh_token = #{refreshToken}
+        WHERE username = #{username}
+    </update>
+
+    <update id="rotateRefreshToken">
+        UPDATE users
+        SET refresh_token = #{newRefreshToken}
+        WHERE username = #{username}
+          AND refresh_token = #{oldRefreshToken}
+    </update>
 
 </mapper>

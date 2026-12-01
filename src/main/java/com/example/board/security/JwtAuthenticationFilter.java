@@ -38,7 +38,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         //http 요청 헤더에서 토큰 문자열만 잘라내기
         String token = resolveToken(request);
         //토큰 검사해서 문제가 없으면
-        if (token != null && jwtTokenProvider.validateToken(token)) {
+        if (token != null && jwtTokenProvider.validateAccessToken(token)) {
             String username = jwtTokenProvider.getUsername(token);
             UserDetails userDetails = userDetailsService.loadUserByUsername(username);
             //찾은 유저정보로 자동으로 시큐리티에 로그인(인증)시킴

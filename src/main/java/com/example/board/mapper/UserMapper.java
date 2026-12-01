@@ -16,4 +16,9 @@ public interface UserMapper {
     int insert(User user);
 
     void updateRefreshToken(@Param("username") String username, @Param("refreshToken") String refreshToken);
+
+    int rotateRefreshToken(@Param("username") String username,
+                           @Param("oldRefreshToken") String oldRefreshToken,
+                           @Param("newRefreshToken") String newRefreshToken);
 }
+
