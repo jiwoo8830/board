@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BOARD | 자유게시판</title>
+  <link rel="stylesheet" href="./board-assets/board.css">
+  <script defer src="./board-assets/board.js"></script>
+</head>
+<body>
+<header class="header"><div class="header-inner"><a class="brand" href="#list"><span class="brand-mark" aria-hidden="true">B</span> BOARD</a><span class="header-label">커뮤니티 · 자유게시판</span></div></header>
+<main class="container">
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <section id="list-view" aria-labelledby="list-heading">
+    <div class="hero"><div><p class="eyebrow">COMMUNITY / 01</p><h1 id="list-heading">자유게시판</h1><p class="subtitle">다양한 이야기와 생각을 나누는 공간입니다.</p></div><button id="new-post" class="primary" type="button">＋ 글쓰기</button></div>
+    <div class="panel">
+      <div class="toolbar"><p id="count" class="count">게시글을 불러오는 중</p><form id="search-form" class="search"><label class="sr-only" for="keyword">제목 및 내용 검색</label><input id="keyword" type="search" placeholder="제목 또는 내용 검색"><button class="secondary" type="submit">검색</button><button class="plain" id="reset-search" type="button" hidden>초기화</button></form></div>
+      <div class="table-wrap"><table><thead><tr><th scope="col" class="col-id">번호</th><th scope="col" class="col-title">제목</th><th scope="col" class="col-writer">작성자</th><th scope="col" class="col-date">작성일</th><th scope="col" class="col-views">조회</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="pagination"><label class="page-size">표시 개수 <select id="page-size"><option value="10">10개</option><option value="20">20개</option><option value="50">50개</option></select></label><nav id="pages" aria-label="페이지 이동"></nav><span id="page-info" class="page-info"></span></div>
+    </div>
+  </section>
+  <section id="detail-view" hidden aria-labelledby="detail-title">
+    <button class="back plain" type="button" data-list>← 목록으로</button>
+    <article class="panel article"><p class="eyebrow">BOARD / POST <span id="detail-id"></span></p><h1 id="detail-title"></h1><div class="meta"><span id="detail-writer"></span><span id="detail-date"></span><span id="detail-views"></span><span id="detail-updated"></span></div><div class="article-content" id="detail-content"></div><div class="article-actions"><button class="secondary" data-list type="button">목록</button><div class="actions"><button id="edit-post" class="secondary" type="button">수정</button><button id="delete-post" class="danger" type="button">삭제</button></div></div></article>
+  </section>
+  <section id="form-view" hidden aria-labelledby="form-heading">
+    <button class="back plain" id="form-back" type="button">← 돌아가기</button><div class="hero"><div><p class="eyebrow">BOARD / EDITOR</p><h1 id="form-heading">게시글 작성</h1><p class="subtitle" id="form-description">새로운 이야기를 등록해 보세요.</p></div></div>
+    <form id="post-form" class="panel editor"><div id="form-error" role="alert" hidden></div><div class="field"><label for="title">제목 <span>*</span></label><input id="title" name="title" maxlength="200" required placeholder="제목을 입력하세요"><div id="title-length" class="length">0 / 200</div></div><div class="field" id="writer-field"><label for="writer">작성자 <span>*</span></label><input id="writer" name="writer" maxlength="50" required placeholder="작성자 이름"></div><div class="field"><label for="content">내용 <span>*</span></label><textarea id="content" name="content" rows="12" required placeholder="내용을 입력하세요"></textarea></div><div class="article-actions"><button id="cancel-post" class="secondary" type="button">취소</button><button class="primary" id="save-post" type="submit">등록하기</button></div></form>
+  </section>
+</main><footer class="footer">BOARD <span>·</span> Spring Boot + MyBatis</footer>
+</body>
+</html>
