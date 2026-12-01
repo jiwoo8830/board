@@ -60,9 +60,10 @@ public class BoardController {
     @PutMapping("/{id}")
     public ResponseEntity<BoardResponse> updateBoard(
             @PathVariable Long id,
-            @Valid @RequestBody BoardUpdateRequest request
+            @Valid @RequestBody BoardUpdateRequest request,
+            @AuthenticationPrincipal UserPrincipal principal
     ) {
-        return ResponseEntity.ok(boardService.updateBoard(id, request));
+        return ResponseEntity.ok(boardService.updateBoard(id, request, principal.getNickname()));
     }
 
     /**
@@ -70,8 +71,9 @@ public class BoardController {
      * DELETE /api/boards/{id}
      */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteBoard(@PathVariable Long id) {
-        boardService.deleteBoard(id);
+    public ResponseEntity<Void> deleteBoard(@PathVariable Long id,
+                                            @AuthenticationPrincipal UserPrincipal principal) {
+        boardService.deleteBoard(id, principal.getNickname());
         return ResponseEntity.noContent().build(); // 204
     }
 }

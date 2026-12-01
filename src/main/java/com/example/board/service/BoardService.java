@@ -6,6 +6,7 @@ import com.example.board.dto.BoardResponse;
 import com.example.board.dto.BoardUpdateRequest;
 import com.example.board.dto.PageResponse;
 import com.example.board.exception.BoardNotFoundException;
+import com.example.board.exception.UnauthorizedAccessException;
 import com.example.board.mapper.BoardMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -60,10 +61,10 @@ public class BoardService {
                 .content(request.getContent())
                 .writer(writer)
                 .build();
-        for (int i = 0; i < 50; i++) {
-
-            boardMapper.insert(board); // insert 후 board.getId()에 PK가 채워짐 (useGeneratedKeys)
-        }
+//        for (int i = 0; i < 50; i++) {
+//
+//            boardMapper.insert(board); // insert 후 board.getId()에 PK가 채워짐 (useGeneratedKeys)
+//        }
 
 
         return BoardResponse.from(board); // 입력된 데이터를 리턴
@@ -71,10 +72,13 @@ public class BoardService {
 
     //게시글 업데이트
     @Transactional
-    public BoardResponse updateBoard(Long id, BoardUpdateRequest request) {
+    public BoardResponse updateBoard(Long id, BoardUpdateRequest request, String currentNickname) {
         Board board = boardMapper.findById(id);
         if (board == null) {
             throw new BoardNotFoundException(id);
+        }
+        if (!board.getWriter().equals(currentNickname)) {
+            throw new UnauthorizedAccessException("게시글을 수정할 권한이 없습니다.");
         }
         //보드객체에 업데이트 할 제목과 내용을 수정
         board.setTitle(request.getTitle());
@@ -84,13 +88,18 @@ public class BoardService {
         return BoardResponse.from(boardMapper.findById(id));
     }
 
+
     //게시글 삭제
     @Transactional
-    public void deleteBoard(Long id) {
+    public void deleteBoard(Long id, String currentNickname) {
         Board board = boardMapper.findById(id);
         if (board == null) {
             throw new BoardNotFoundException(id);
         }
+        if (!board.getWriter().equals(currentNickname)) {
+            throw new UnauthorizedAccessException("게시글을 삭제할 권한이 없습니다.");
+        }
         boardMapper.deleteById(id);
     }
 }
+

@@ -9,7 +9,7 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/practice_db
     driver-class-name: org.postgresql.Driver
-    username: test
+    username: student
     password: 1234
 
   h2:
