@@ -61,13 +61,8 @@ public class BoardService {
                 .content(request.getContent())
                 .writer(writer)
                 .build();
-//        for (int i = 0; i < 50; i++) {
-//
-//            boardMapper.insert(board); // insert 후 board.getId()에 PK가 채워짐 (useGeneratedKeys)
-//        }
-
-
-        return BoardResponse.from(board); // 입력된 데이터를 리턴
+        boardMapper.insert(board); // DB 저장 후 생성된 PK가 board.id에 채워짐
+        return BoardResponse.from(boardMapper.findById(board.getId()));
     }
 
     //게시글 업데이트
