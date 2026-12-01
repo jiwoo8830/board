@@ -29,6 +29,12 @@ public class JwtTokenProvider {
     @Value("${jwt.expiration}")
     private long expirationMs;
 
+    @Value("${jwt.expiration}")
+    private long accessTokenExpirationMs;
+
+    @Value("${jwt.refresh-expiration}")
+    private long refreshTokenExpirationMs;
+
     private SecretKey key;
 
     @PostConstruct
@@ -38,9 +44,9 @@ public class JwtTokenProvider {
     }
 
     //로그인 하면 토큰발행
-    public String generateToken(String username, String role) {
+    public String generateAccessToken(String username, String role) {
         Date now = new Date();//현재날짜
-        Date expiry = new Date(now.getTime() + expirationMs);//현재날짜 + 1시간
+        Date expiry = new Date(now.getTime() + accessTokenExpirationMs);//현재날짜 + 1시간
 
         return Jwts.builder()
                 .subject(username)
@@ -49,6 +55,26 @@ public class JwtTokenProvider {
                 .expiration(expiry)
                 .signWith(key)
                 .compact();
+    }
+
+    public String generateRefreshToken(String username) {
+        Date now = new Date();
+        Date expiry = new Date(now.getTime() + refreshTokenExpirationMs);
+
+        return Jwts.builder()
+                .subject(username)
+                .issuedAt(now)
+                .expiration(expiry)
+                .signWith(key)
+                .compact();
+    }
+
+    public long getAccessTokenExpirationMs() {
+        return accessTokenExpirationMs;
+    }
+
+    public long getRefreshTokenExpirationMs() {
+        return refreshTokenExpirationMs;
     }
     //유효기간
     public long getExpirationMs() {

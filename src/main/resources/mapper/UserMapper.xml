@@ -9,6 +9,13 @@
         WHERE username = #{username}
     </select>
 
+    <select id="findByRefreshToken" resultType="User">
+        SELECT id, username, password, nickname, role, created_at, refresh_token
+        FROM users
+        WHERE refresh_token = #{refreshToken}
+    </select>
+
+
     <select id="existsByUsername" resultType="boolean">
         SELECT COUNT(*) > 0
         FROM users
@@ -19,5 +26,10 @@
         INSERT INTO users (username, password, nickname, role, created_at)
         VALUES (#{username}, #{password}, #{nickname}, #{role}, CURRENT_TIMESTAMP)
     </insert>
+
+    <update id="updateRefreshToken">
+            UPDATE users
+            SET refreshToken = #{refreshToken}
+            WHERE username = #{username}
 
 </mapper>
