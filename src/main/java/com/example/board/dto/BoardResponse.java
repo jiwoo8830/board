@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @Setter
@@ -17,6 +18,7 @@ public class BoardResponse {
     private String content;
     private String writer;
     private int viewCount;
+    private List<CommentResponse> comments;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -28,6 +30,20 @@ public class BoardResponse {
                 .content(board.getContent())
                 .writer(board.getWriter())
                 .viewCount(board.getViewCount())
+                .createdAt(board.getCreatedAt())
+                .updatedAt(board.getUpdatedAt())
+                .build();
+    }
+
+    //스태틱 from 메소드 댓글 추가됨.
+    public static BoardResponse from(Board board, List<CommentResponse> comments) {
+        return BoardResponse.builder()
+                .id(board.getId())
+                .title(board.getTitle())
+                .content(board.getContent())
+                .writer(board.getWriter())
+                .viewCount(board.getViewCount())
+                .comments(comments) // 댓글 목록 바인딩
                 .createdAt(board.getCreatedAt())
                 .updatedAt(board.getUpdatedAt())
                 .build();
