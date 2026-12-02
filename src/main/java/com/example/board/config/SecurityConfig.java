@@ -54,6 +54,8 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(jwtAuthenticationEntryPoint))
 
                 .authorizeHttpRequests(auth -> auth
+                        // 공개 게시판 화면과 정적 리소스
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/board-assets/**").permitAll()
                         // 회원가입/로그인은 누구나 접근 가능
                         .requestMatchers("/api/auth/**").permitAll()
                         // 게시글 조회(GET)는 로그인 없이도 가능
