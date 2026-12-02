@@ -3,7 +3,7 @@ package com.example.board.controller;
 import com.example.board.dto.CommentCreateRequest;
 import com.example.board.dto.CommentResponse;
 import com.example.board.service.CommentService;
-import com.sun.security.auth.UserPrincipal;
+import com.example.board.security.UserPrincipal;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
