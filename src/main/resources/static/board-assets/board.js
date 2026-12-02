@@ -2,22 +2,32 @@
 // BoardController의 REST API와 동일한 경로. Spring Boot에서 같은 origin으로 요청합니다.
 const API = '/api/boards';
 const $ = id => document.getElementById(id);
-const state = { page: 1, size: 10, keyword: '', current: null, editing: false, busy: false, sequence: 0, authMode: 'login', authBusy: false, returnTo: '#list' };
+const state = { page: 1, size: 10, keyword: '', current: null, editing: false, busy: false, sequence: 0, authMode: 'login', authBusy: false, returnTo: '#list', comments: null, commentBusy: false };
 const SESSION_KEY = 'board.session';
 let session = null;
 try { session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch (_) { /* 저장소 사용 불가 */ }
+let authEpoch = 0;
+let refreshFlight = null;
+
 function activeSession() {
-  if (session && (!session.accessToken || !session.nickname || !Number.isFinite(session.expiresAt) || session.expiresAt <= Date.now())) clearSession();
+  if (session && (!session.accessToken || !session.nickname || !Number.isFinite(session.expiresAt) ||
+      (session.expiresAt <= Date.now() && !session.refreshToken))) clearSession();
   return session;
 }
 function clearSession() {
+  authEpoch++;
   session = null;
   try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
   renderAuth();
 }
-function saveSession(data) {
-  if (typeof data?.accessToken !== 'string' || !data.accessToken || typeof data.nickname !== 'string' || !Number.isFinite(data.expiresIn) || data.expiresIn <= 0) throw new Error('로그인 응답 형식이 올바르지 않습니다.');
-  session = { accessToken: data.accessToken, nickname: data.nickname, username: data.username, expiresAt: Date.now() + data.expiresIn * 1000 };
+function saveSession(data, refreshing = false) {
+  if (typeof data?.accessToken !== 'string' || !data.accessToken ||
+      typeof data.refreshToken !== 'string' || !data.refreshToken ||
+      typeof data.nickname !== 'string' || !Number.isFinite(data.expiresIn) ||
+      data.expiresIn <= 0) throw new Error('로그인 응답 형식이 올바르지 않습니다.');
+  if (!refreshing) authEpoch++;
+  session = { accessToken: data.accessToken, refreshToken: data.refreshToken, nickname: data.nickname,
+    username: data.username, expiresAt: Date.now() + data.expiresIn * 1000 };
   try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch (_) {}
   renderAuth();
 }
@@ -31,6 +41,10 @@ function renderAuth() {
   const own = loggedIn && state.current && state.current.writer === session.nickname;
   $('edit-post').hidden = !own;
   $('delete-post').hidden = !own;
+  $('comment-form').hidden = !loggedIn || !state.current;
+  $('comment-login').hidden = loggedIn || !state.current;
+  $('save-comment').disabled = state.commentBusy;
+  if (state.current && Array.isArray(state.comments)) renderComments();
 }
 function requireLogin(target = '#list') {
   if (activeSession()) return true;
@@ -40,27 +54,81 @@ function requireLogin(target = '#list') {
   return false;
 }
 
-async function request(path = '', options = {}, base = API) {
-  let response;
-  const method = options.method || 'GET';
-  const protectedRequest = base === API && method !== 'GET';
-  const auth = protectedRequest ? activeSession() : null;
-  if (protectedRequest && !auth) throw new Error('로그인이 필요합니다. 다시 로그인해 주세요.');
-  try {
-    response = await fetch(base + path, {
-      ...options,
-      headers: { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(auth ? { Authorization: 'Bearer ' + auth.accessToken } : {}) },
-    });
-  } catch (error) {
-    throw new Error('서버에 연결할 수 없습니다. Spring Boot 실행 상태를 확인하세요.');
+async function refreshSession() {
+  const old = activeSession();
+  const epoch = authEpoch;
+  if (!old?.refreshToken) {
+    if (old) clearSession();
+    throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.');
   }
+  // 동시에 여러 요청이 만료되어도 Refresh Token은 한 번만 사용한다.
+  if (refreshFlight?.epoch === epoch) return refreshFlight.promise;
+  const flight = { epoch, promise: null };
+  refreshFlight = flight;
+  flight.promise = (async () => {
+    try {
+      const data = await request('/refresh', {
+        method: 'POST', body: JSON.stringify({ refreshToken: old.refreshToken })
+      }, '/api/auth');
+      if (authEpoch !== epoch || session !== old) throw new Error('로그인 상태가 변경되었습니다.');
+      saveSession(data, true);
+      return session;
+    } catch (error) {
+      if (authEpoch === epoch && session === old && [400, 401, 403].includes(error.status)) {
+        clearSession();
+        throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.');
+      }
+      throw error;
+    } finally {
+      if (refreshFlight === flight) refreshFlight = null;
+    }
+  })();
+  return flight.promise;
+}
+
+async function request(path = '', options = {}, base = API) {
+  const method = (options.method || 'GET').toUpperCase();
+  const protectedRequest = (base === API && method !== 'GET') ||
+    base === '/api/comments' || base === '/uploads/';
+  const epoch = authEpoch;
+  let auth = protectedRequest ? activeSession() : null;
+  if (protectedRequest) {
+    if (!auth) throw new Error('로그인이 필요합니다. 다시 로그인해 주세요.');
+    if (auth.expiresAt <= Date.now()) auth = await refreshSession();
+    if (authEpoch !== epoch) throw new Error('로그인 상태가 변경되었습니다.');
+  }
+  const { responseType, headers: extraHeaders, ...fetchOptions } = options;
+  const send = async token => {
+    const headers = new Headers(extraHeaders || {});
+    headers.set('Accept', responseType === 'blob' ? '*/*' : 'application/json');
+    if (options.body instanceof FormData) headers.delete('Content-Type');
+    else if (options.body != null && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+    if (token) headers.set('Authorization', 'Bearer ' + token.accessToken);
+    try {
+      return await fetch(base + path, { ...fetchOptions, headers });
+    } catch (_) {
+      throw new Error('서버에 연결할 수 없습니다. Spring Boot 실행 상태를 확인하세요.');
+    }
+  };
+  let response = await send(auth);
+  // 만료 등으로 401을 받은 인증 요청만 새 토큰으로 한 번 재시도한다.
+  if (protectedRequest && response.status === 401 && authEpoch === epoch) {
+    if (session && session !== auth && session.expiresAt > Date.now()) auth = session;
+    else auth = await refreshSession();
+    if (authEpoch !== epoch) throw new Error('로그인 상태가 변경되었습니다.');
+    response = await send(auth);
+    if (response.status === 401 && authEpoch === epoch && session === auth) clearSession();
+  }
+  if (protectedRequest && authEpoch !== epoch) throw new Error('로그인 상태가 변경되었습니다.');
+  if (response.ok && responseType === 'blob') return response.blob();
   if (response.status === 204 || (response.status === 201 && base === '/api/auth')) return null;
   let data = null;
   try { data = await response.json(); } catch (_) { /* JSON이 아닌 응답 처리 */ }
   if (!response.ok) {
-    if (protectedRequest && response.status === 401 && session === auth) clearSession();
     const details = Array.isArray(data?.errors) ? data.errors.join('\n') : '';
-    throw new Error([data?.message || `요청에 실패했습니다. (HTTP ${response.status})`, details].filter(Boolean).join('\n'));
+    const error = new Error([data?.message || ('요청에 실패했습니다. (HTTP ' + response.status + ')'), details].filter(Boolean).join('\n'));
+    error.status = response.status;
+    throw error;
   }
   if (data === null) throw new Error('서버 응답 형식이 올바르지 않습니다.');
   return data;
@@ -130,10 +198,16 @@ function renderDetail(board) {
   $('detail-title').textContent = board.title; $('detail-writer').textContent = `작성자 ${board.writer}`;
   $('detail-date').textContent = `작성일 ${dateText(board.createdAt, true)}`; $('detail-views').textContent = `조회 ${board.viewCount ?? 0}`;
   $('detail-updated').textContent = board.updatedAt && board.updatedAt !== board.createdAt ? `수정 ${dateText(board.updatedAt, true)}` : '';
-  $('detail-content').textContent = board.content; $('edit-post').disabled = false; $('delete-post').disabled = false; activeSession(); renderAuth();
+  $('detail-content').textContent = board.content; $('edit-post').disabled = false; $('delete-post').disabled = false;
+  renderAttachments(board.attachments);
+  $('comment-section').hidden = false;
+  $('comment-content').value = ''; updateCommentLength();
+  state.comments = null; activeSession(); renderAuth();
+  loadComments(board.id, state.sequence);
 }
 async function loadDetail(id) {
-  const seq = ++state.sequence; state.current = null; show('detail');
+  const seq = ++state.sequence; state.current = null; state.comments = null; show('detail');
+  $('comment-section').hidden = true; $('attachment-section').hidden = true;
   $('detail-id').textContent = `#${id}`; $('detail-title').textContent = '불러오는 중…';
   ['detail-writer', 'detail-date', 'detail-views', 'detail-updated', 'detail-content'].forEach(key => $(key).textContent = '');
   $('edit-post').disabled = true; $('delete-post').disabled = true; renderAuth();
@@ -148,6 +222,8 @@ function openForm(editing) {
   $('form-heading').textContent = editing ? '게시글 수정' : '게시글 작성';
   $('form-description').textContent = editing ? '제목과 내용을 수정할 수 있습니다.' : '새로운 이야기를 등록해 보세요.';
   $('title').value = board?.title ?? ''; $('writer').value = board?.writer ?? session.nickname; $('content').value = board?.content ?? '';
+  $('attachment-field').hidden = editing;
+  $('post-files').value = ''; renderSelectedFiles();
   $('save-post').textContent = editing ? '수정하기' : '등록하기'; updateLength(); $('title').focus();
 }
 function updateLength() { $('title-length').textContent = `${$('title').value.length} / 200`; }
@@ -178,9 +254,17 @@ $('post-form').addEventListener('submit', async event => {
   state.busy = true; $('save-post').disabled = true;
   try {
     const payload = { title, content };
-    const result = await request(editing ? `/${encodeURIComponent(id)}` : '', { method: editing ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+    let body = JSON.stringify(payload);
+    if (!editing) {
+      const files = Array.from($('post-files').files);
+      validateFiles(files);
+      body = new FormData();
+      body.append('board', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+      for (const file of files) body.append('files', file);
+    }
+    const result = await request(editing ? `/${encodeURIComponent(id)}` : '', { method: editing ? 'PUT' : 'POST', body });
     if (seq !== state.sequence) return;
-    if (editing) { renderDetail(result); notice('게시글을 수정했습니다.'); }
+    if (editing) { renderDetail({ ...result, attachments: state.current?.attachments }); notice('게시글을 수정했습니다.'); }
     else { state.page = 1; state.keyword = ''; if (result?.id == null) throw new Error('게시글 ID를 받지 못했습니다. 서버 저장 상태를 확인하세요.'); navigate('#post/' + result.id); }
   } catch (error) { if (seq === state.sequence) { $('form-error').textContent = error.message; $('form-error').hidden = false; } }
   finally { state.busy = false; $('save-post').disabled = false; }
@@ -254,4 +338,138 @@ $('auth-form').addEventListener('submit', async event => {
     $('auth-submit').disabled = false;
   }
 });
+
+function fileSize(bytes) {
+  const size = Number(bytes);
+  if (!Number.isFinite(size) || size < 0) return '—';
+  if (size < 1024) return size + ' B';
+  if (size < 1024 * 1024) return (size / 1024).toFixed(1) + ' KB';
+  return (size / (1024 * 1024)).toFixed(1) + ' MB';
+}
+function validateFiles(files) {
+  const mb = 1024 * 1024;
+  if (files.some(file => file.size > 10 * mb)) throw new Error('파일당 최대 10MB까지 업로드할 수 있습니다.');
+  if (files.reduce((sum, file) => sum + file.size, 0) >= 30 * mb) throw new Error('전체 요청은 30MB 미만이어야 합니다.');
+}
+function renderSelectedFiles() {
+  const list = $('selected-files');
+  list.replaceChildren();
+  for (const file of $('post-files').files) {
+    const item = document.createElement('li');
+    item.textContent = file.name + ' (' + fileSize(file.size) + ')';
+    list.append(item);
+  }
+}
+function renderAttachments(attachments) {
+  const list = $('attachment-list');
+  const items = Array.isArray(attachments) ? attachments : [];
+  list.replaceChildren();
+  $('attachment-error').hidden = true;
+  $('attachment-section').hidden = !items.length;
+  for (const file of items) {
+    const item = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = (file.originalName || '첨부파일') + ' (' + fileSize(file.fileSize) + ')';
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'secondary'; button.textContent = '다운로드';
+    button.addEventListener('click', () => downloadAttachment(file, button));
+    item.append(label, button); list.append(item);
+  }
+}
+async function downloadAttachment(file, button) {
+  if (!state.current || !requireLogin('#post/' + state.current.id)) return;
+  const seq = state.sequence;
+  const path = String(file.filePath || '');
+  const name = path.startsWith('/uploads/') ? path.slice('/uploads/'.length) : '';
+  $('attachment-error').hidden = true;
+  button.disabled = true;
+  try {
+    // 서버가 발급한 uploads 경로만 요청하며 파일은 새 탭에서 실행하지 않고 다운로드한다.
+    if (!name || name === '.' || name === '..' || /[\/\\]/.test(name)) throw new Error('첨부파일 경로가 올바르지 않습니다.');
+    const blob = await request(encodeURIComponent(name), { responseType: 'blob' }, '/uploads/');
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = file.originalName || 'attachment';
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    if (seq === state.sequence) {
+      $('attachment-error').textContent = error.message; $('attachment-error').hidden = false;
+    }
+  } finally { button.disabled = false; }
+}
+function updateCommentLength() {
+  $('comment-length').textContent = $('comment-content').value.length + ' / 1000';
+}
+function renderComments() {
+  const list = $('comment-list');
+  list.replaceChildren();
+  if (!Array.isArray(state.comments)) { $('comment-count').textContent = ''; list.textContent = '댓글을 불러오는 중…'; return; }
+  $('comment-count').textContent = '(' + state.comments.length + ')';
+  if (!state.comments.length) { list.textContent = '아직 댓글이 없습니다.'; return; }
+  for (const comment of state.comments) {
+    const item = document.createElement('article'); item.className = 'comment-item';
+    const header = document.createElement('div'); header.className = 'comment-meta';
+    const author = document.createElement('strong'); author.textContent = comment.writer || '—';
+    const date = document.createElement('span'); date.textContent = dateText(comment.createdAt, true);
+    header.append(author, date);
+    if (session && comment.writer === session.nickname) {
+      const del = document.createElement('button'); del.type = 'button'; del.className = 'danger comment-delete'; del.textContent = '삭제';
+      del.disabled = state.commentBusy;
+      del.addEventListener('click', () => deleteComment(comment.id)); header.append(del);
+    }
+    const content = document.createElement('p'); content.className = 'comment-content'; content.textContent = comment.content;
+    item.append(header, content); list.append(item);
+  }
+}
+function commentError(message) {
+  $('comment-error').textContent = message; $('comment-error').hidden = !message;
+}
+async function loadComments(id, seq = state.sequence) {
+  state.comments = null; renderComments(); commentError('');
+  try {
+    const comments = await request('/' + encodeURIComponent(id) + '/comments');
+    if (seq !== state.sequence || String(state.current?.id) !== String(id)) return;
+    if (!Array.isArray(comments)) throw new Error('댓글 응답 형식이 올바르지 않습니다.');
+    state.comments = comments; renderComments();
+  } catch (error) {
+    if (seq === state.sequence && String(state.current?.id) === String(id)) {
+      $('comment-list').textContent = '댓글 목록을 불러올 수 없습니다.';
+      commentError(error.message);
+    }
+  }
+}
+async function deleteComment(id) {
+  if (!state.current || state.commentBusy || !requireLogin('#post/' + state.current.id) ||
+      !confirm('댓글을 삭제할까요?')) return;
+  const boardId = state.current.id, seq = state.sequence;
+  state.commentBusy = true; renderAuth(); commentError('');
+  try {
+    await request('/' + encodeURIComponent(id), { method: 'DELETE' }, '/api/comments');
+    if (seq === state.sequence) await loadComments(boardId, seq);
+  } catch (error) { if (seq === state.sequence) commentError(error.message); }
+  finally { state.commentBusy = false; renderAuth(); }
+}
+$('post-files').addEventListener('change', renderSelectedFiles);
+$('comment-content').addEventListener('input', updateCommentLength);
+$('comment-login').addEventListener('click', () => {
+  if (state.current) requireLogin('#post/' + state.current.id);
+});
+$('comment-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!state.current || state.commentBusy || !requireLogin('#post/' + state.current.id)) return;
+  const content = $('comment-content').value;
+  if (!content.trim() || content.length > 1000) { commentError('댓글은 1~1000자로 입력해 주세요.'); return; }
+  const id = state.current.id, seq = state.sequence;
+  state.commentBusy = true; renderAuth(); commentError('');
+  try {
+    await request('/' + encodeURIComponent(id) + '/comments', { method: 'POST', body: JSON.stringify({ content }) });
+    if (seq === state.sequence) {
+      $('comment-content').value = ''; updateCommentLength();
+      await loadComments(id, seq);
+    }
+  } catch (error) { if (seq === state.sequence) commentError(error.message); }
+  finally { state.commentBusy = false; renderAuth(); }
+});
+
 window.addEventListener('hashchange', route); activeSession(); renderAuth(); route();

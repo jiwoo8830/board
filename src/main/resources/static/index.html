@@ -21,11 +21,21 @@
   </section>
   <section id="detail-view" hidden aria-labelledby="detail-title">
     <button class="back plain" type="button" data-list>← 목록으로</button>
-    <article class="panel article"><p class="eyebrow">BOARD / POST <span id="detail-id"></span></p><h1 id="detail-title"></h1><div class="meta"><span id="detail-writer"></span><span id="detail-date"></span><span id="detail-views"></span><span id="detail-updated"></span></div><div class="article-content" id="detail-content"></div><div class="article-actions"><button class="secondary" data-list type="button">목록</button><div class="actions"><button id="edit-post" class="secondary" type="button">수정</button><button id="delete-post" class="danger" type="button">삭제</button></div></div></article>
+    <article class="panel article"><p class="eyebrow">BOARD / POST <span id="detail-id"></span></p><h1 id="detail-title"></h1><div class="meta"><span id="detail-writer"></span><span id="detail-date"></span><span id="detail-views"></span><span id="detail-updated"></span></div><div class="article-content" id="detail-content"></div><div class="article-actions"><button class="secondary" data-list type="button">목록</button><div class="actions"><button id="edit-post" class="secondary" type="button">수정</button><button id="delete-post" class="danger" type="button">삭제</button></div></div><section id="attachment-section" class="attachment-section" hidden aria-labelledby="attachment-heading"><h2 id="attachment-heading">첨부파일</h2><ul id="attachment-list" class="attachment-list"></ul><p id="attachment-error" class="inline-error" role="alert" hidden></p></section></article>
+    <section id="comment-section" class="panel comment-panel" hidden aria-labelledby="comment-heading">
+      <h2 id="comment-heading">댓글 <span id="comment-count"></span></h2>
+      <div id="comment-list" aria-live="polite"></div>
+      <p id="comment-error" class="inline-error" role="alert" hidden></p>
+      <form id="comment-form" hidden>
+        <div class="field"><label for="comment-content">댓글 작성</label><textarea id="comment-content" rows="3" maxlength="1000" required placeholder="댓글을 입력하세요."></textarea></div>
+        <div class="comment-submit"><span class="length" id="comment-length">0 / 1000</span><button class="primary" id="save-comment" type="submit">댓글 등록</button></div>
+      </form>
+      <button id="comment-login" class="secondary" type="button" hidden>로그인하고 댓글 작성</button>
+    </section>
   </section>
   <section id="form-view" hidden aria-labelledby="form-heading">
     <button class="back plain" id="form-back" type="button">← 돌아가기</button><div class="hero"><div><p class="eyebrow">BOARD / EDITOR</p><h1 id="form-heading">게시글 작성</h1><p class="subtitle" id="form-description">새로운 이야기를 등록해 보세요.</p></div></div>
-    <form id="post-form" class="panel editor"><div id="form-error" role="alert" hidden></div><div class="field"><label for="title">제목 <span>*</span></label><input id="title" name="title" maxlength="200" required placeholder="제목을 입력하세요"><div id="title-length" class="length">0 / 200</div></div><div class="field" id="writer-field"><label for="writer">작성자</label><input id="writer" name="writer" readonly></div><div class="field"><label for="content">내용 <span>*</span></label><textarea id="content" name="content" rows="12" required placeholder="내용을 입력하세요"></textarea></div><div class="article-actions"><button id="cancel-post" class="secondary" type="button">취소</button><button class="primary" id="save-post" type="submit">등록하기</button></div></form>
+    <form id="post-form" class="panel editor"><div id="form-error" role="alert" hidden></div><div class="field"><label for="title">제목 <span>*</span></label><input id="title" name="title" maxlength="200" required placeholder="제목을 입력하세요"><div id="title-length" class="length">0 / 200</div></div><div class="field" id="writer-field"><label for="writer">작성자</label><input id="writer" name="writer" readonly></div><div class="field"><label for="content">내용 <span>*</span></label><textarea id="content" name="content" rows="12" required placeholder="내용을 입력하세요"></textarea></div><div class="field" id="attachment-field"><label for="post-files">첨부파일</label><input id="post-files" name="files" type="file" multiple aria-describedby="file-help"><p id="file-help" class="field-help">파일당 최대 10MB, 전체 요청 최대 30MB. 여러 파일을 선택할 수 있습니다.</p><ul id="selected-files" class="attachment-list"></ul></div><div class="article-actions"><button id="cancel-post" class="secondary" type="button">취소</button><button class="primary" id="save-post" type="submit">등록하기</button></div></form>
   </section>
   <section id="auth-view" hidden aria-labelledby="auth-heading">
     <button class="back plain" type="button" data-list>← 목록으로</button>

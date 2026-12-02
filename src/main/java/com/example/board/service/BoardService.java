@@ -66,7 +66,7 @@ public class BoardService {
                 .map(AttachmentResponse::from)
                 .toList();
 
-        return BoardResponse.from(boardMapper.findById(id), null, attachmentResponses);
+        return BoardResponse.from(board, commentResponses, attachmentResponses);
     }
 
     // 새 게시글 작성
