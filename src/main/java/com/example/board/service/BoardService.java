@@ -1,15 +1,20 @@
 package com.example.board.service;
 
+import com.example.board.domain.Attachment;
 import com.example.board.domain.Board;
 import com.example.board.dto.*;
 import com.example.board.exception.BoardNotFoundException;
 import com.example.board.exception.UnauthorizedAccessException;
+import com.example.board.mapper.AttachmentMapper;
 import com.example.board.mapper.BoardMapper;
 import com.example.board.mapper.CommentMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -18,6 +23,8 @@ import java.util.List;
 public class BoardService {
     private final BoardMapper boardMapper;
     private final CommentMapper commentMapper;
+    private final FileStore fileStore;
+    private final AttachmentMapper attachmentMapper;
 
     /**
      * 목록 조회 (검색 + 페이징)
@@ -34,7 +41,7 @@ public class BoardService {
         long totalElements = boardMapper.countAll(keyword);
         //보드 리스트를 => 보드리스펀스 리스트로 변환
         List<BoardResponse> content = boards.stream()//스트림으로 변경
-                .map(b -> BoardResponse.from(b))//board => boadResponse 객체로 변경
+                .map(b -> BoardResponse.from(b))//board => boardResponse 객체로 변경
                 .toList();// 리스트로 변경
         // 최종적으로 검색과 페이지, 게시글이 포함된 객체로 반환
         return PageResponse.of(content, page, size, totalElements);
@@ -54,19 +61,34 @@ public class BoardService {
                 .map(CommentResponse::from)
                 .toList();
 
-        return BoardResponse.from(board, commentResponses);
+        // 게시글에 첨부된 파일 목록 조회
+        List<AttachmentResponse> attachmentResponses = attachmentMapper.findByBoardId(id).stream()
+                .map(AttachmentResponse::from)
+                .toList();
+
+        return BoardResponse.from(boardMapper.findById(id), null, attachmentResponses);
     }
 
     // 새 게시글 작성
-    @Transactional
-    public BoardResponse createBoard(BoardCreateRequest request, String writer) {
+    @Transactional(rollbackFor = Exception.class)
+    public BoardResponse createBoard(BoardCreateRequest request, String writer ,List<MultipartFile> files) throws IOException {
         Board board = Board.builder()
                 .title(request.getTitle())
                 .content(request.getContent())
                 .writer(writer)
                 .build();
         boardMapper.insert(board); // DB 저장 후 생성된 PK가 board.id에 채워짐
-        return BoardResponse.from(boardMapper.findById(board.getId()));
+
+        List<AttachmentResponse> attachmentResponses = new ArrayList<>();
+        if (files != null && !files.isEmpty()) {
+            List<Attachment> attachments = fileStore.storeFiles(files);
+            for (Attachment attachment : attachments) {
+                attachment.setBoardId(board.getId()); // 영속화된 게시글 고유 ID 매핑
+                attachmentMapper.insert(attachment); // DB에 첨부파일 정보 삽입
+                attachmentResponses.add(AttachmentResponse.from(attachment));
+            }
+        }
+        return BoardResponse.from(board, null, attachmentResponses);
     }
 
     //게시글 업데이트

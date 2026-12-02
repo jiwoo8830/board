@@ -19,6 +19,7 @@ public class BoardResponse {
     private String writer;
     private int viewCount;
     private List<CommentResponse> comments;
+    private List<AttachmentResponse> attachments;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -44,6 +45,21 @@ public class BoardResponse {
                 .writer(board.getWriter())
                 .viewCount(board.getViewCount())
                 .comments(comments) // 댓글 목록 바인딩
+                .createdAt(board.getCreatedAt())
+                .updatedAt(board.getUpdatedAt())
+                .build();
+    }
+
+    // 첨푸파일 리스트 추가
+    public static BoardResponse from(Board board, List<CommentResponse> comments, List<AttachmentResponse> attachments) {
+        return BoardResponse.builder()
+                .id(board.getId())
+                .title(board.getTitle())
+                .content(board.getContent())
+                .writer(board.getWriter())
+                .viewCount(board.getViewCount())
+                .comments(comments) // 댓글 목록 바인딩
+                .attachments(attachments) // 첨부파일 목록 바인딩
                 .createdAt(board.getCreatedAt())
                 .updatedAt(board.getUpdatedAt())
                 .build();
